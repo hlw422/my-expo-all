@@ -1,98 +1,118 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import { useDiarySave } from "@/http/useDiarySave";
+import { router } from "expo-router";
+import { useEffect, useState } from "react";
+import {
+  Alert,
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+  Text, TextInput, TouchableOpacity,
+  TouchableWithoutFeedback,
+  View
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+export default function Index() {
+  const [inputValue, setInputValue] = useState('');
+  const [currentDate, setCurrentDate] = useState('');
 
-export default function HomeScreen() {
+  useEffect(() => {
+    const date = new Date();
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    setCurrentDate(`${year}-${month}-${day}`);
+  }, []);
+
+  const { saveDiary, loading, error, saveSuccess, resetSaveState } = useDiarySave();
+
+
+  const handleButtonPress = async () => {
+    // 点击保存时先收起键盘
+    Keyboard.dismiss();
+    if (inputValue.trim()) {
+      const result = await saveDiary({
+        userId: 1,
+        content: inputValue,
+        mood:1,
+        title:"测试",
+      });
+
+      console.log('保存日记内容：', inputValue);
+      Alert.alert('成功', '日记保存成功！');
+      setInputValue('');
+      router.replace('/history');
+    } else {
+      Alert.alert('提示', '请输入日记内容后再保存～');
+    }
+  };
+
+  function handleTextChange(text: string): void {
+    setInputValue(text);
+    console.log(text);
+  }
+
+  // 收起键盘的方法
+  const dismissKeyboard = () => {
+    Keyboard.dismiss();
+  };
+
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+    <TouchableWithoutFeedback onPress={dismissKeyboard} accessible={false}>
+      <SafeAreaView className="flex-1 p-4 bg-white">
+        {/* 2. KeyboardAvoidingView：键盘弹出时自动上移页面，适配iOS/Android */}
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'} // iOS用padding，Android用height
+          style={{ flex: 1 }}
+          keyboardVerticalOffset={Platform.OS === 'ios' ? 60 : 20} // 适配SafeArea高度
+        >
+          {/* 垂直布局容器 */}
+          <View className="flex-1 flex-col">
+            {/* 日期文本 */}
+            <Text className="text-2xl font-bold text-left text-blue-500 mb-2 p-4">
+              {currentDate}
+            </Text>
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+            {/* 输入框：flex:1 撑满剩余空间 */}
+            <TextInput
+              placeholder='请完成今日的日记：'
+              placeholderTextColor="#999999"
+              value={inputValue}
+              autoCapitalize="none"
+              // 3. 点击完成按钮收起键盘（关键：returnKeyType + onSubmitEditing）
+              returnKeyType="done"
+              onSubmitEditing={dismissKeyboard}
+              editable={true}
+              multiline={true}
+              onChangeText={handleTextChange}
+              className="
+                flex-1 h-auto 
+                p-4 border border-gray-300 rounded-lg 
+                text-left text-base
+                m-2
+              "
+              style={{
+                textAlignVertical: 'top',
+                lineHeight: Platform.OS === 'ios' ? 20 : 18
+              }}
+            />
+
+            {/* 按钮容器：固定在输入框下方，键盘弹出时随页面上移 */}
+            <View className="mt-6 items-center mb-4">
+              <TouchableOpacity
+                onPress={handleButtonPress}
+                disabled={!inputValue.trim()}
+                className={`
+                  px-8 py-3 rounded-lg 
+                  ${inputValue.trim() ? 'bg-blue-500' : 'bg-gray-300'}
+                `}
+              >
+                <Text className="text-white font-medium text-lg">保存</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </TouchableWithoutFeedback>
   );
 }
-
-const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
-  },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
-  },
-});
